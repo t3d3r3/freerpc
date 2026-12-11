@@ -49,6 +49,10 @@ th, td { text-align: left; padding: 9px 16px; border-bottom: 1px solid var(--lin
 tr:last-child td { border-bottom: 0; }
 th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 td.url { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+.rl { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; font-size: 12px; color: var(--muted); margin-top: 3px; word-break: normal; }
+.rl-unknown { opacity: .7; }
+.rl-unknown .rl-label { color: var(--muted); }
+.rl-label { text-transform: uppercase; letter-spacing: .5px; font-size: 10px; margin-right: 6px; color: var(--warn); }
 td.num { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
 td.actions { white-space: nowrap; text-align: right; }
 td.actions button { padding: 4px 9px; font-size: 13px; }

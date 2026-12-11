@@ -221,6 +221,23 @@ function pager(total) {
     btn("Next ›", p + 1, "Next page"), btn("»", pages, "Last page"));
 }
 
+function rateLimit(ep) {
+  const rl = ep.rateLimit;
+  // Nearly every free RPC is rate-limited; a missing figure means the provider doesn't say.
+  if (!rl) {
+    return el("div", { class: "rl rl-unknown", title: "Free public RPCs are almost always rate-limited. This provider doesn't publish its limit or report it in response headers." },
+      el("span", { class: "rl-label" }, "Limit"), "not published");
+  }
+  const box = el("div", { class: "rl" }, el("span", { class: "rl-label" }, "Limit"), rl.text);
+  if (rl.source === "docs") {
+    box.title = `From the provider's own docs${rl.checked ? `, checked ${rl.checked}` : ""}`;
+    if (rl.url) box.append(" ", el("a", { href: rl.url, target: "_blank", rel: "noopener" }, "docs ↗"));
+  } else {
+    box.title = "Reported in this endpoint's response headers when the list was last updated";
+  }
+  return box;
+}
+
 function chainCard(chain) {
   const rows = visibleEndpoints(chain);
   if (!rows.length) return null;
@@ -237,7 +254,7 @@ function chainCard(chain) {
     const title = r.error || (r.lag ? `${r.lag} blocks behind the best endpoint` : "");
     tbody.append(el("tr", {},
       el("td", {}, el("span", { class: `status s-${r.status}`, title }, el("span", { class: "dot" }), LABEL[r.status])),
-      el("td", { class: "url" }, ep.url),
+      el("td", { class: "url" }, ep.url, rateLimit(ep)),
       el("td", { class: "hide-sm" }, ep.provider),
       el("td", { class: `num ${r.latency ? latClass(r.latency) : ""}` }, r.latency ? `${r.latency} ms` : "—"),
       el("td", { class: "num hide-sm" }, r.height != null ? r.height.toLocaleString("en-US") : "—"),
