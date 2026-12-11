@@ -1,0 +1,431 @@
+{
+  "updated": "2026-12-11",
+  "chains": [
+    {
+      "id": "ethereum",
+      "name": "Ethereum",
+      "type": "evm",
+      "chainId": 1,
+      "symbol": "ETH",
+      "explorer": "https://etherscan.io",
+      "endpoints": [
+        {
+          "url": "https://ethereum-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://eth.drpc.org",
+          "provider": "dRPC"
+        },
+        {
+          "url": "https://1rpc.io/eth",
+          "provider": "1RPC"
+        },
+        {
+          "url": "https://rpc.flashbots.net",
+          "provider": "Flashbots"
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "name": "Base",
+      "type": "evm",
+      "chainId": 8453,
+      "symbol": "ETH",
+      "explorer": "https://basescan.org",
+      "endpoints": [
+        {
+          "url": "https://mainnet.base.org",
+          "provider": "Base (official)"
+        },
+        {
+          "url": "https://base-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://base.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "arbitrum",
+      "name": "Arbitrum One",
+      "type": "evm",
+      "chainId": 42161,
+      "symbol": "ETH",
+      "explorer": "https://arbiscan.io",
+      "endpoints": [
+        {
+          "url": "https://arb1.arbitrum.io/rpc",
+          "provider": "Arbitrum (official)"
+        },
+        {
+          "url": "https://arbitrum-one-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://arbitrum.drpc.org",
+          "provider": "dRPC"
+        },
+        {
+          "url": "https://1rpc.io/arb",
+          "provider": "1RPC"
+        }
+      ]
+    },
+    {
+      "id": "optimism",
+      "name": "OP Mainnet",
+      "type": "evm",
+      "chainId": 10,
+      "symbol": "ETH",
+      "explorer": "https://optimistic.etherscan.io",
+      "endpoints": [
+        {
+          "url": "https://mainnet.optimism.io",
+          "provider": "Optimism (official)"
+        },
+        {
+          "url": "https://optimism-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://optimism.drpc.org",
+          "provider": "dRPC"
+        },
+        {
+          "url": "https://1rpc.io/op",
+          "provider": "1RPC"
+        }
+      ]
+    },
+    {
+      "id": "polygon",
+      "name": "Polygon PoS",
+      "type": "evm",
+      "chainId": 137,
+      "symbol": "POL",
+      "explorer": "https://polygonscan.com",
+      "endpoints": [
+        {
+          "url": "https://polygon-bor-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://polygon.drpc.org",
+          "provider": "dRPC"
+        },
+        {
+          "url": "https://1rpc.io/matic",
+          "provider": "1RPC"
+        }
+      ]
+    },
+    {
+      "id": "bsc",
+      "name": "BNB Smart Chain",
+      "type": "evm",
+      "chainId": 56,
+      "symbol": "BNB",
+      "explorer": "https://bscscan.com",
+      "endpoints": [
+        {
+          "url": "https://bsc-dataseed.bnbchain.org",
+          "provider": "BNB Chain (official)"
+        },
+        {
+          "url": "https://bsc-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://bsc.drpc.org",
+          "provider": "dRPC"
+        },
+        {
+          "url": "https://1rpc.io/bnb",
+          "provider": "1RPC"
+        }
+      ]
+    },
+    {
+      "id": "avalanche",
+      "name": "Avalanche C-Chain",
+      "type": "evm",
+      "chainId": 43114,
+      "symbol": "AVAX",
+      "explorer": "https://snowtrace.io",
+      "endpoints": [
+        {
+          "url": "https://api.avax.network/ext/bc/C/rpc",
+          "provider": "Avalanche (official)"
+        },
+        {
+          "url": "https://avalanche-c-chain-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://avalanche.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "gnosis",
+      "name": "Gnosis",
+      "type": "evm",
+      "chainId": 100,
+      "symbol": "xDAI",
+      "explorer": "https://gnosisscan.io",
+      "endpoints": [
+        {
+          "url": "https://rpc.gnosischain.com",
+          "provider": "Gnosis (official)"
+        },
+        {
+          "url": "https://gnosis-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://gnosis.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "linea",
+      "name": "Linea",
+      "type": "evm",
+      "chainId": 59144,
+      "symbol": "ETH",
+      "explorer": "https://lineascan.build",
+      "endpoints": [
+        {
+          "url": "https://rpc.linea.build",
+          "provider": "Linea (official)"
+        },
+        {
+          "url": "https://linea-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://linea.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "scroll",
+      "name": "Scroll",
+      "type": "evm",
+      "chainId": 534352,
+      "symbol": "ETH",
+      "explorer": "https://scrollscan.com",
+      "endpoints": [
+        {
+          "url": "https://rpc.scroll.io",
+          "provider": "Scroll (official)"
+        },
+        {
+          "url": "https://scroll-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://scroll.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "zksync",
+      "name": "zkSync Era",
+      "type": "evm",
+      "chainId": 324,
+      "symbol": "ETH",
+      "explorer": "https://explorer.zksync.io",
+      "endpoints": [
+        {
+          "url": "https://mainnet.era.zksync.io",
+          "provider": "zkSync (official)"
+        },
+        {
+          "url": "https://zksync.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "sonic",
+      "name": "Sonic",
+      "type": "evm",
+      "chainId": 146,
+      "symbol": "S",
+      "explorer": "https://sonicscan.org",
+      "endpoints": [
+        {
+          "url": "https://rpc.soniclabs.com",
+          "provider": "Sonic (official)"
+        },
+        {
+          "url": "https://sonic-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://sonic.drpc.org",
+          "provider": "dRPC"
+        }
+      ]
+    },
+    {
+      "id": "solana",
+      "name": "Solana",
+      "type": "solana",
+      "symbol": "SOL",
+      "explorer": "https://explorer.solana.com",
+      "endpoints": [
+        {
+          "url": "https://api.mainnet-beta.solana.com",
+          "provider": "Solana (official)",
+          "browser": false
+        },
+        {
+          "url": "https://solana-rpc.publicnode.com",
+          "provider": "PublicNode"
+        }
+      ]
+    },
+    {
+      "id": "ton",
+      "name": "TON",
+      "type": "ton",
+      "symbol": "TON",
+      "explorer": "https://tonviewer.com",
+      "endpoints": [
+        {
+          "url": "https://toncenter.com/api/v2",
+          "provider": "TON Center"
+        }
+      ]
+    },
+    {
+      "id": "bitcoin",
+      "name": "Bitcoin",
+      "type": "bitcoin",
+      "symbol": "BTC",
+      "explorer": "https://mempool.space",
+      "endpoints": [
+        {
+          "url": "https://mempool.space/api",
+          "provider": "mempool.space"
+        },
+        {
+          "url": "https://blockstream.info/api",
+          "provider": "Blockstream"
+        }
+      ]
+    },
+    {
+      "id": "cosmoshub",
+      "name": "Cosmos Hub",
+      "type": "cosmos",
+      "symbol": "ATOM",
+      "explorer": "https://www.mintscan.io/cosmos",
+      "endpoints": [
+        {
+          "url": "https://cosmos-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://rpc.cosmos.directory/cosmoshub",
+          "provider": "cosmos.directory"
+        }
+      ]
+    },
+    {
+      "id": "osmosis",
+      "name": "Osmosis",
+      "type": "cosmos",
+      "symbol": "OSMO",
+      "explorer": "https://www.mintscan.io/osmosis",
+      "endpoints": [
+        {
+          "url": "https://osmosis-rpc.publicnode.com",
+          "provider": "PublicNode"
+        },
+        {
+          "url": "https://rpc.osmosis.zone",
+          "provider": "Osmosis (official)"
+        },
+        {
+          "url": "https://rpc.cosmos.directory/osmosis",
+          "provider": "cosmos.directory"
+        }
+      ]
+    },
+    {
+      "id": "tron",
+      "name": "TRON",
+      "type": "tron",
+      "symbol": "TRX",
+      "explorer": "https://tronscan.org",
+      "endpoints": [
+        {
+          "url": "https://api.trongrid.io",
+          "provider": "TronGrid"
+        },
+        {
+          "url": "https://tron-rpc.publicnode.com",
+          "provider": "PublicNode"
+        }
+      ]
+    },
+    {
+      "id": "near",
+      "name": "NEAR",
+      "type": "near",
+      "symbol": "NEAR",
+      "explorer": "https://nearblocks.io",
+      "endpoints": [
+        {
+          "url": "https://free.rpc.fastnear.com",
+          "provider": "FastNEAR"
+        },
+        {
+          "url": "https://rpc.mainnet.near.org",
+          "provider": "NEAR (official)"
+        }
+      ]
+    },
+    {
+      "id": "aptos",
+      "name": "Aptos",
+      "type": "aptos",
+      "symbol": "APT",
+      "explorer": "https://explorer.aptoslabs.com",
+      "endpoints": [
+        {
+          "url": "https://fullnode.mainnet.aptoslabs.com/v1",
+          "provider": "Aptos Labs (official)"
+        }
+      ]
+    },
+    {
+      "id": "polkadot",
+      "name": "Polkadot",
+      "type": "substrate",
+      "symbol": "DOT",
+      "explorer": "https://polkadot.subscan.io",
+      "endpoints": [
+        {
+          "url": "https://rpc.polkadot.io",
+          "provider": "Parity (official)"
+        },
+        {
+          "url": "https://polkadot-rpc.publicnode.com",
+          "provider": "PublicNode"
+        }
+      ]
+    }
+  ]
+}

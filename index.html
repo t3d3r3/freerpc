@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FreeRPC — Free public crypto RPC endpoints, live-checked</title>
+  <meta name="description" content="A list of free public RPC endpoints for Ethereum, Base, Arbitrum, Solana, TON, Bitcoin, Cosmos and more, with live latency and block-height checks.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <div class="brand">
+        <span class="logo">◆</span> <strong>FreeRPC</strong>
+      </div>
+      <p class="tagline">Free public RPC endpoints for many chains, checked live from your browser.</p>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search chain, provider, chain ID…" autocomplete="off">
+        <select id="type">
+          <option value="">All chain types</option>
+        </select>
+        <label class="toggle"><input id="onlyUp" type="checkbox"> Working only</label>
+        <button id="recheck" type="button">Re-check all</button>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </header>
+
+  <main class="wrap" id="chains"></main>
+
+  <footer class="wrap foot">
+    <p>Checks run from your browser, so latency is measured from where you are. An endpoint that's online but doesn't allow browser requests (no CORS) shows as <em>CORS blocked</em>. It may still work from a server or wallet.</p>
+    <p>Raw list: <a href="rpcs.json">rpcs.json</a>. Missing an endpoint? Open a pull request.</p>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

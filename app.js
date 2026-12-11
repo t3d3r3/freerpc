@@ -1,0 +1,281 @@
+"use strict";
+
+const TIMEOUT_MS = 8000;
+const SLOW_MS = 1200;
+const CONCURRENCY = 8;
+// How many blocks/slots behind the best endpoint before we flag "behind".
+const LAG_LIMIT = { evm: 30, solana: 300, default: 10 };
+
+const TYPE_LABELS = {
+  evm: "EVM", solana: "Solana", ton: "TON", bitcoin: "Bitcoin", cosmos: "Cosmos",
+  tron: "TRON", near: "NEAR", sui: "Sui", aptos: "Aptos", substrate: "Substrate",
+};
+
+const state = { chains: [], results: new Map() }; // url -> {status, latency, height, error}
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const k of kids) n.append(k?.nodeType ? k : document.createTextNode(k ?? ""));
+  return n;
+};
+
+// ---------- probes: each returns a block height (number) ----------
+
+async function timedFetch(url, opts = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal, cache: "no-store" });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function jsonRpc(url, method, params = []) {
+  const res = await timedFetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message || "RPC error");
+  return j.result;
+}
+
+async function getJson(url, opts) {
+  const res = await timedFetch(url, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+const PROBES = {
+  evm: async (u) => parseInt(await jsonRpc(u, "eth_blockNumber"), 16),
+  solana: async (u) => Number(await jsonRpc(u, "getSlot")),
+  near: async (u) => (await jsonRpc(u, "block", { finality: "final" })).header.height,
+  sui: async (u) => Number(await jsonRpc(u, "sui_getLatestCheckpointSequenceNumber")),
+  substrate: async (u) => parseInt((await jsonRpc(u, "chain_getHeader")).number, 16),
+  cosmos: async (u) => Number((await getJson(`${u}/status`)).result.sync_info.latest_block_height),
+  ton: async (u) => (await getJson(`${u}/getMasterchainInfo`)).result.last.seqno,
+  aptos: async (u) => Number((await getJson(u)).block_height),
+  tron: async (u) =>
+    (await getJson(`${u}/wallet/getnowblock`, { method: "POST" })).block_header.raw_data.number,
+  bitcoin: async (u) => {
+    const res = await timedFetch(`${u}/blocks/tip/height`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return Number(await res.text());
+  },
+};
+
+async function check(chain, ep) {
+  if (ep.browser === false) {
+    state.results.set(ep.url, { status: "server", error: "Blocks browser requests; works from servers and wallets." });
+    return renderChain(chain);
+  }
+  state.results.set(ep.url, { status: "checking" });
+  renderChain(chain);
+  const t0 = performance.now();
+  let r;
+  try {
+    const height = await PROBES[chain.type](ep.url);
+    if (!Number.isFinite(height)) throw new Error("Bad response");
+    r = { status: "ok", latency: Math.round(performance.now() - t0), height };
+  } catch (e) {
+    const msg = e.name === "AbortError" ? "Timed out" : e.message;
+    // fetch() throws a bare TypeError for both network failures and CORS refusals.
+    const status = e instanceof TypeError ? "cors" : msg === "HTTP 429" ? "limited" : "down";
+    r = { status, error: msg };
+  }
+  state.results.set(ep.url, r);
+  renderChain(chain);
+  renderStats();
+}
+
+async function checkAll() {
+  const jobs = state.chains.flatMap((c) => c.endpoints.map((ep) => [c, ep]));
+  for (const [, ep] of jobs) state.results.set(ep.url, { status: "checking" });
+  render();
+  let i = 0;
+  const worker = async () => {
+    while (i < jobs.length) {
+      const [c, ep] = jobs[i++];
+      await check(c, ep);
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+}
+
+// ---------- derived status ----------
+
+function effective(chain, ep) {
+  const r = state.results.get(ep.url) || { status: "checking" };
+  if (r.status !== "ok") return r;
+  const best = Math.max(
+    ...chain.endpoints.map((e) => state.results.get(e.url)).filter((x) => x?.status === "ok").map((x) => x.height),
+  );
+  const lag = best - r.height;
+  if (lag > (LAG_LIMIT[chain.type] ?? LAG_LIMIT.default)) return { ...r, status: "behind", lag };
+  if (r.latency > SLOW_MS) return { ...r, status: "slow" };
+  return r;
+}
+
+const RANK = { ok: 0, slow: 1, behind: 2, server: 3, limited: 4, checking: 5, cors: 6, down: 7 };
+const LABEL = {
+  ok: "Online", slow: "Slow", server: "Server-only", limited: "Rate limited", behind: "Behind", checking: "Checking…",
+  cors: "Unreachable / CORS", down: "Error",
+};
+
+// ---------- rendering ----------
+
+function matches(chain, ep, q) {
+  if (!q) return true;
+  const hay = [chain.name, chain.id, chain.symbol, chain.chainId, ep.provider, ep.url, TYPE_LABELS[chain.type]]
+    .join(" ").toLowerCase();
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}
+
+function visibleEndpoints(chain) {
+  const q = $("#search").value.trim().toLowerCase();
+  const type = $("#type").value;
+  const onlyUp = $("#onlyUp").checked;
+  if (type && chain.type !== type) return [];
+  return chain.endpoints
+    .map((ep) => ({ ep, r: effective(chain, ep) }))
+    .filter(({ ep, r }) => matches(chain, ep, q) && (!onlyUp || ["ok", "slow", "server", "checking"].includes(r.status)))
+    .sort((a, b) => RANK[a.r.status] - RANK[b.r.status] || (a.r.latency ?? 1e9) - (b.r.latency ?? 1e9));
+}
+
+function latClass(ms) {
+  return ms < 400 ? "lat-fast" : ms < SLOW_MS ? "lat-mid" : "lat-slow";
+}
+
+function chainCard(chain) {
+  const rows = visibleEndpoints(chain);
+  if (!rows.length) return null;
+  const head = el("div", { class: "chain-head" },
+    el("h2", {}, chain.name),
+    el("span", { class: "tag" }, TYPE_LABELS[chain.type]),
+    chain.chainId ? el("span", { class: "tag" }, `Chain ID ${chain.chainId}`) : "",
+    el("span", { class: "tag" }, chain.symbol),
+    el("span", { class: "spacer" }),
+    chain.explorer ? el("a", { href: chain.explorer, target: "_blank", rel: "noopener" }, "Explorer ↗") : "",
+  );
+  const tbody = el("tbody");
+  for (const { ep, r } of rows) {
+    const title = r.error || (r.lag ? `${r.lag} blocks behind the best endpoint` : "");
+    tbody.append(el("tr", {},
+      el("td", {}, el("span", { class: `status s-${r.status}`, title }, el("span", { class: "dot" }), LABEL[r.status])),
+      el("td", { class: "url" }, ep.url),
+      el("td", { class: "hide-sm" }, ep.provider),
+      el("td", { class: `num ${r.latency ? latClass(r.latency) : ""}` }, r.latency ? `${r.latency} ms` : "—"),
+      el("td", { class: "num hide-sm" }, r.height != null ? r.height.toLocaleString("en-US") : "—"),
+      el("td", { class: "actions" },
+        el("button", { onclick: () => copy(ep.url), title: "Copy URL" }, "Copy"), " ",
+        chain.type === "evm"
+          ? el("button", { onclick: () => addToWallet(chain, ep), title: "Add network to your wallet" }, "Add")
+          : "", " ",
+        el("button", { onclick: () => check(chain, ep), title: "Check again" }, "↻"),
+      ),
+    ));
+  }
+  return el("section", { class: "chain", id: `chain-${chain.id}` }, head,
+    el("table", {},
+      el("thead", {}, el("tr", {},
+        el("th", {}, "Status"), el("th", {}, "Endpoint"), el("th", { class: "hide-sm" }, "Provider"),
+        el("th", {}, "Latency"), el("th", { class: "hide-sm" }, "Height"), el("th", {}, ""))),
+      tbody));
+}
+
+function renderChain(chain) {
+  const old = document.getElementById(`chain-${chain.id}`);
+  const card = chainCard(chain);
+  if (old && card) old.replaceWith(card);
+  else if (old) old.remove();
+  else if (card) render(); // became visible; full render keeps order
+}
+
+function render() {
+  const root = $("#chains");
+  root.replaceChildren();
+  const cards = state.chains.map(chainCard).filter(Boolean);
+  if (cards.length) root.append(...cards);
+  else root.append(el("p", { class: "empty" }, "No endpoints match your filters."));
+  renderStats();
+}
+
+function renderStats() {
+  let total = 0, up = 0, checking = 0;
+  for (const c of state.chains) for (const ep of c.endpoints) {
+    total++;
+    const s = effective(c, ep).status;
+    if (s === "checking") checking++;
+    else if (["ok", "slow", "behind", "server"].includes(s)) up++;
+  }
+  const s = $("#stats");
+  s.replaceChildren(
+    el("b", {}, String(state.chains.length)), " chains · ",
+    el("b", {}, String(total)), " endpoints · ",
+    el("b", {}, String(up)), " responding",
+    checking ? ` · ${checking} checking…` : "",
+  );
+}
+
+// ---------- actions ----------
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.hidden = true), 1800);
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Copied");
+  } catch {
+    toast("Copy failed");
+  }
+}
+
+async function addToWallet(chain, ep) {
+  if (!window.ethereum) return toast("No browser wallet found");
+  try {
+    await window.ethereum.request({
+      method: "wallet_addEthereumChain",
+      params: [{
+        chainId: "0x" + chain.chainId.toString(16),
+        chainName: chain.name,
+        nativeCurrency: { name: chain.symbol, symbol: chain.symbol, decimals: 18 },
+        rpcUrls: [ep.url],
+        blockExplorerUrls: chain.explorer ? [chain.explorer] : undefined,
+      }],
+    });
+  } catch (e) {
+    toast(e.message || "Wallet refused the request");
+  }
+}
+
+// ---------- init ----------
+
+async function init() {
+  const data = await (await fetch("rpcs.json", { cache: "no-store" })).json();
+  state.chains = data.chains;
+  const types = [...new Set(state.chains.map((c) => c.type))];
+  for (const t of types) $("#type").append(el("option", { value: t }, TYPE_LABELS[t] || t));
+  for (const id of ["#search", "#type", "#onlyUp"]) $(id).addEventListener("input", render);
+  $("#recheck").addEventListener("click", checkAll);
+  render();
+  checkAll();
+}
+
+init().catch((e) => {
+  $("#chains").replaceChildren(el("p", { class: "empty" }, `Failed to load the list: ${e.message}`));
+});
