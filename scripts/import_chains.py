@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Add chains missing from rpcs.json, taken from two public registries:
+"""Add chains missing from rpcs.json, taken from public registries:
 
   - chainlist.org (EVM chains and their public RPCs): https://chainlist.org/rpcs.json
   - Mintscan chain registry (Cosmos chains and their REST/LCD endpoints):
     https://github.com/CosmosLabsKR/chainlist
+  - Subscan's network list (Substrate chains): https://www.subscan.io/network_list
+    Subscan's API is encrypted, so its mainnets are listed in SUBSCAN below. Their RPCs
+    come from the Polkadot.js Apps endpoint list (wss:// turned into https://), and only
+    endpoints that answer chain_getHeader over HTTP are kept.
 
 Existing entries keep their endpoints; only missing chains are added. Every chain then
 gets a "tvl" (USD, from DefiLlama, falling back to chainlist.org) and the whole list is
@@ -26,6 +30,59 @@ LLAMA = "https://api.llama.fi/v2/chains"
 TESTNET_WORDS = re.compile(r"\b(testnet|devnet|sepolia|goerli|holesky|hoodi)\b", re.I)
 # Mintscan api_name -> id already used in rpcs.json
 COSMOS_ALIASES = {"cosmos": "cosmoshub"}
+
+PJS = "https://raw.githubusercontent.com/polkadot-js/apps/master/packages/apps-config/src/endpoints"
+PJS_FILES = {"polkadot": "productionRelayPolkadot", "kusama": "productionRelayKusama", "solo": "production"}
+# Subscan mainnets (subdomain, name, symbol) -> (Polkadot.js file, info key), or None
+# when Polkadot.js doesn't list it and only the extra endpoints below are used.
+# Midnight is left out: no public HTTP RPC as of 2026-12.
+SUBSCAN = [
+    ("kusama", "Kusama", "KSM", ("kusama", "kusama")),
+    ("assethub-polkadot", "AssetHub Polkadot", "DOT", ("polkadot", "PolkadotAssetHub")),
+    ("assethub-kusama", "AssetHub Kusama", "KSM", ("kusama", "KusamaAssetHub")),
+    ("bridgehub-polkadot", "BridgeHub Polkadot", "DOT", ("polkadot", "polkadotBridgeHub")),
+    ("bridgehub-kusama", "BridgeHub Kusama", "KSM", ("kusama", "kusamaBridgeHub")),
+    ("collectives-polkadot", "Collectives Polkadot", "DOT", ("polkadot", "polkadotCollectives")),
+    ("coretime-polkadot", "Coretime Polkadot", "DOT", ("polkadot", "polkadotCoretime")),
+    ("coretime-kusama", "Coretime Kusama", "KSM", ("kusama", "kusamaCoretime")),
+    ("people-polkadot", "People Polkadot", "DOT", ("polkadot", "polkadotPeople")),
+    ("people-kusama", "People Kusama", "KSM", ("kusama", "kusamaPeople")),
+    ("altair", "Altair", "AIR", ("kusama", "altair")),
+    ("astar", "Astar", "ASTR", ("polkadot", "astar")),
+    ("shiden", "Shiden", "SDN", ("kusama", "shiden")),
+    ("autonomys", "Autonomys", "AI3", ("solo", "autonomys-mainnet")),
+    ("avail", "Avail", "AVAIL", None),
+    ("bifrost", "Bifrost", "BNC", ("polkadot", "bifrost")),
+    ("centrifuge", "Centrifuge", "CFG", ("polkadot", "centrifuge")),
+    ("creditcoin", "Creditcoin", "CTC", ("solo", "creditcoin")),
+    ("crust", "Crust", "CRU", ("solo", "crust")),
+    ("crust-parachain", "Crust Parachain", "CRU", ("polkadot", "crustParachain")),
+    ("darwinia", "Darwinia", "RING", ("polkadot", "darwinia")),
+    ("energywebx", "Energy Web X", "EWT", ("polkadot", "ewx")),
+    ("enjin", "Enjin Relay", "ENJ", None),
+    ("matrix", "Enjin Matrix", "ENJ", None),
+    ("canary", "Canary Relay", "cENJ", None),
+    ("canary-matrix", "Canary Matrix", "cENJ", None),
+    ("humanode", "Humanode", "HMND", ("solo", "humanode")),
+    ("moonbeam", "Moonbeam", "GLMR", ("polkadot", "moonbeam")),
+    ("moonriver", "Moonriver", "MOVR", ("kusama", "moonriver")),
+    ("mythos", "Mythos", "MYTH", ("polkadot", "mythos")),
+    ("peaq", "Peaq", "PEAQ", None),
+    ("polymesh", "Polymesh", "POLYX", ("solo", "polymesh")),
+    ("sxt", "Space and Time", "SXT", None),
+    ("vara", "Vara", "VARA", ("solo", "vara")),
+    ("vflow", "VFlow", "VFY", ("solo", "VFlow")),
+    ("zkverify", "zkVerify", "VFY", ("solo", "zkVerify")),
+]
+SUBSTRATE_EXTRA = {
+    "avail": [("Avail (official)", "https://mainnet.avail-rpc.com"), ("OnFinality", "https://avail.api.onfinality.io/public")],
+    "enjin": [("Enjin (official)", "https://rpc.relay.blockchain.enjin.io")],
+    "matrix": [("Enjin (official)", "https://rpc.matrix.blockchain.enjin.io")],
+    "canary": [("Enjin (official)", "https://rpc.relay.canary.enjin.io")],
+    "canary-matrix": [("Enjin (official)", "https://rpc.matrix.canary.enjin.io")],
+    "peaq": [("OnFinality", "https://peaq.api.onfinality.io/public"), ("Allnodes", "https://peaq-rpc.publicnode.com")],
+    "sxt": [("Space and Time (official)", "https://rpc.mainnet.sxt.network")],
+}
 
 
 def get_json(url):
@@ -129,6 +186,68 @@ def cosmos_chains(known, known_chain_ids):
     return out
 
 
+def get_text(url):
+    return subprocess.run(["curl", "-fsSL", "--max-time", "60", url], check=True, capture_output=True,
+                          text=True).stdout
+
+
+def pjs_entries(src):
+    """Pull {info: [(provider, url)]} out of a Polkadot.js endpoints .ts file (first entry wins)."""
+    out = {}
+    for m in re.finditer(r"\binfo:\s*'([^']+)'", src):
+        nxt = src.find("info:", m.end())
+        seg = src[m.start(): nxt if nxt != -1 else len(src)]
+        pm = re.search(r"providers:\s*\{(.*?)\n\s*\}", seg, re.S)
+        provs = []
+        for line in (pm.group(1).splitlines() if pm else []):
+            line = line.strip()
+            lm = None if line.startswith("//") else re.match(r"""['"]?([^'":]+?)['"]?\s*:\s*'([^']+)'""", line)
+            if lm and lm.group(2).startswith(("wss://", "ws://")):
+                url = re.sub(r"^ws", "http", lm.group(2))
+                url = re.sub(r"(onfinality\.io/public)-ws$", r"\1", url).rstrip("/")
+                provs.append((lm.group(1).strip(), url))
+        if provs:
+            out.setdefault(m.group(1), provs)
+    return out
+
+
+def substrate_alive(url):
+    body = '{"jsonrpc":"2.0","id":1,"method":"chain_getHeader","params":[]}'
+    r = subprocess.run(["curl", "-s", "--max-time", "10", "-X", "POST", "-H", "content-type: application/json",
+                        "--data", body, url], capture_output=True, text=True)
+    try:
+        return int(json.loads(r.stdout)["result"]["number"], 16) > 0
+    except Exception:
+        return False
+
+
+def substrate_chains(ids, substrate_ids):
+    pjs = {k: pjs_entries(get_text(f"{PJS}/{f}.ts")) for k, f in PJS_FILES.items()}
+    todo = []
+    for host, name, symbol, ref in SUBSCAN:
+        if host in substrate_ids or f"{host}-substrate" in substrate_ids:
+            continue
+        provs = list(pjs[ref[0]].get(ref[1], [])) if ref else []
+        provs += SUBSTRATE_EXTRA.get(host, [])
+        todo.append((host, name, symbol, list(dict.fromkeys(provs))))
+    urls = sorted({u for *_, provs in todo for _, u in provs})
+    with ThreadPoolExecutor(16) as pool:
+        alive = dict(zip(urls, pool.map(substrate_alive, urls)))
+    out = []
+    for host, name, symbol, provs in todo:
+        eps = [{"url": u, "provider": p} for p, u in provs if alive[u]]
+        if not eps:
+            print(f"  skip {host}: no endpoint answered over HTTP", file=sys.stderr)
+            continue
+        out.append({
+            # EVM entries for Moonbeam, Astar etc. already use the plain name.
+            "id": f"{host}-substrate" if host in ids else host,
+            "name": name, "type": "substrate", "symbol": symbol,
+            "explorer": f"https://{host}.subscan.io", "endpoints": eps,
+        })
+    return out
+
+
 def dump(data):
     # One chain per line keeps the file readable and the diffs small.
     lines = ",\n".join(
@@ -149,10 +268,12 @@ def main():
     evm = evm_chains(chainlist, evm_ids)
     print("fetching Mintscan registry…", file=sys.stderr)
     cosmos = cosmos_chains(ids, {c.get("chainId") for c in chains if c["type"] == "cosmos"})
+    print("fetching Polkadot.js endpoints and testing them…", file=sys.stderr)
+    substrate = substrate_chains(ids, {c["id"] for c in chains if c["type"] == "substrate"})
     print("fetching DefiLlama TVL…", file=sys.stderr)
     llama = get_json(LLAMA)
 
-    new = evm + cosmos
+    new = evm + cosmos + substrate
     for c in new:
         base, n = c["id"], 2
         while c["id"] in ids:
@@ -174,7 +295,8 @@ def main():
     OUT.write_text(dump(data))
     eps = sum(len(c["endpoints"]) for c in new)
     print(f"{sum(1 for c in chains if c['tvl'])} chains have TVL", file=sys.stderr)
-    print(f"added {len(new)} chains ({len(evm)} EVM, {len(cosmos)} Cosmos), {eps} endpoints; "
+    print(f"added {len(new)} chains ({len(evm)} EVM, {len(cosmos)} Cosmos, {len(substrate)} Substrate), "
+          f"{eps} endpoints; "
           f"total {len(chains)} chains", file=sys.stderr)
 
 
