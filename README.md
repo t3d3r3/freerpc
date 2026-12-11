@@ -3,7 +3,8 @@
 A static site listing free public crypto RPC endpoints, with live health checks (status, latency, block height) run from the visitor's browser.
 
 - `rpcs.json`: the list. Add an endpoint by adding `{ "url", "provider" }` to a chain. Set `"browser": false` for endpoints that block browser (CORS) requests.
-- `app.js`: loads the list, probes each endpoint, renders the tables.
+- `app.js`: loads the list, renders it 20 chains per page, and probes only the endpoints on the page being viewed.
+- `scripts/import_chains.py`: appends chains missing from `rpcs.json`, taken from [chainlist.org](https://chainlist.org) (EVM) and the [Mintscan registry](https://github.com/CosmosLabsKR/chainlist) (Cosmos, REST endpoints marked `"api": "rest"`). Existing endpoints are never changed. It also sets each chain's `tvl` (USD, from [DefiLlama](https://defillama.com)) and sorts the list by it, largest first; the site shows chains in file order. Run `python3 scripts/import_chains.py` to refresh.
 - Supported chain types: `evm`, `solana`, `ton`, `bitcoin`, `cosmos`, `tron`, `near`, `aptos`, `substrate`, `sui`.
 
 Run locally:

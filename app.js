@@ -3,6 +3,7 @@
 const TIMEOUT_MS = 8000;
 const SLOW_MS = 1200;
 const CONCURRENCY = 8;
+const PAGE_SIZE = 20; // chains per page; only the visible page is checked
 // How many blocks/slots behind the best endpoint before we flag "behind".
 const LAG_LIMIT = { evm: 30, solana: 300, default: 10 };
 
@@ -11,7 +12,13 @@ const TYPE_LABELS = {
   tron: "TRON", near: "NEAR", sui: "Sui", aptos: "Aptos", substrate: "Substrate",
 };
 
-const state = { chains: [], results: new Map() }; // url -> {status, latency, height, error}
+const state = {
+  chains: [],
+  results: new Map(), // url -> {status, latency, height, error}
+  page: 1,
+  queue: [], // [chain, ep] waiting to be checked
+  busy: new Set(), // urls queued or in flight
+};
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -61,7 +68,10 @@ const PROBES = {
   near: async (u) => (await jsonRpc(u, "block", { finality: "final" })).header.height,
   sui: async (u) => Number(await jsonRpc(u, "sui_getLatestCheckpointSequenceNumber")),
   substrate: async (u) => parseInt((await jsonRpc(u, "chain_getHeader")).number, 16),
-  cosmos: async (u) => Number((await getJson(`${u}/status`)).result.sync_info.latest_block_height),
+  cosmos: async (u, ep) =>
+    ep.api === "rest" // Cosmos SDK REST (LCD) endpoint; otherwise CometBFT RPC
+      ? Number((await getJson(`${u}/cosmos/base/tendermint/v1beta1/blocks/latest`)).block.header.height)
+      : Number((await getJson(`${u}/status`)).result.sync_info.latest_block_height),
   ton: async (u) => (await getJson(`${u}/getMasterchainInfo`)).result.last.seqno,
   aptos: async (u) => Number((await getJson(u)).block_height),
   tron: async (u) =>
@@ -83,7 +93,7 @@ async function check(chain, ep) {
   const t0 = performance.now();
   let r;
   try {
-    const height = await PROBES[chain.type](ep.url);
+    const height = await PROBES[chain.type](ep.url, ep);
     if (!Number.isFinite(height)) throw new Error("Bad response");
     r = { status: "ok", latency: Math.round(performance.now() - t0), height };
   } catch (e) {
@@ -97,18 +107,34 @@ async function check(chain, ep) {
   renderStats();
 }
 
-async function checkAll() {
-  const jobs = state.chains.flatMap((c) => c.endpoints.map((ep) => [c, ep]));
-  for (const [, ep] of jobs) state.results.set(ep.url, { status: "checking" });
-  render();
-  let i = 0;
-  const worker = async () => {
-    while (i < jobs.length) {
-      const [c, ep] = jobs[i++];
-      await check(c, ep);
-    }
-  };
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+// Check every not-yet-checked endpoint on the current page. Leaving a page drops its
+// queued (not started) checks, so only what you're looking at gets pinged.
+function checkPage({ force = false } = {}) {
+  const chains = pageChains();
+  if (force) for (const c of chains) for (const ep of c.endpoints) if (!state.busy.has(ep.url)) state.results.delete(ep.url);
+  for (const [, ep] of state.queue) state.busy.delete(ep.url);
+  state.queue = [];
+  for (const c of chains) for (const ep of c.endpoints) {
+    if (state.results.has(ep.url) || state.busy.has(ep.url)) continue;
+    state.busy.add(ep.url);
+    state.queue.push([c, ep]);
+  }
+  if (force) render();
+  pump();
+}
+
+let running = 0;
+function pump() {
+  while (running < CONCURRENCY && state.queue.length) {
+    const [c, ep] = state.queue.shift();
+    running++;
+    check(c, ep).finally(() => {
+      running--;
+      state.busy.delete(ep.url);
+      renderStats();
+      pump();
+    });
+  }
 }
 
 // ---------- derived status ----------
@@ -155,6 +181,46 @@ function latClass(ms) {
   return ms < 400 ? "lat-fast" : ms < SLOW_MS ? "lat-mid" : "lat-slow";
 }
 
+// Chains that pass the filters, then the slice for the current page.
+function filteredChains() {
+  return state.chains.filter((c) => visibleEndpoints(c).length);
+}
+
+function pageCount(n) {
+  return Math.max(1, Math.ceil(n / PAGE_SIZE));
+}
+
+function pageChains() {
+  const all = filteredChains();
+  state.page = Math.min(state.page, pageCount(all.length));
+  return all.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+}
+
+function goTo(page) {
+  state.page = page;
+  render();
+  checkPage();
+  window.scrollTo({ top: 0 });
+}
+
+function pager(total) {
+  const pages = pageCount(total);
+  if (pages <= 1) return "";
+  const p = state.page;
+  const btn = (label, to, title) =>
+    el("button", { onclick: () => goTo(to), title, ...(to < 1 || to > pages || to === p ? { disabled: "" } : {}) }, label);
+  const jump = el("select", { onchange: (e) => goTo(Number(e.target.value)), "aria-label": "Page" });
+  for (let i = 1; i <= pages; i++) {
+    const o = el("option", { value: i }, `Page ${i}`);
+    if (i === p) o.selected = true;
+    jump.append(o);
+  }
+  return el("nav", { class: "pager" },
+    btn("«", 1, "First page"), btn("‹ Prev", p - 1, "Previous page"),
+    jump, el("span", { class: "of" }, `of ${pages}`),
+    btn("Next ›", p + 1, "Next page"), btn("»", pages, "Last page"));
+}
+
 function chainCard(chain) {
   const rows = visibleEndpoints(chain);
   if (!rows.length) return null;
@@ -197,32 +263,43 @@ function renderChain(chain) {
   const card = chainCard(chain);
   if (old && card) old.replaceWith(card);
   else if (old) old.remove();
-  else if (card) render(); // became visible; full render keeps order
+  else if (card && pageChains().includes(chain)) render(); // became visible; full render keeps order
 }
 
 function render() {
   const root = $("#chains");
-  root.replaceChildren();
-  const cards = state.chains.map(chainCard).filter(Boolean);
-  if (cards.length) root.append(...cards);
-  else root.append(el("p", { class: "empty" }, "No endpoints match your filters."));
+  const total = filteredChains().length;
+  const cards = pageChains().map(chainCard).filter(Boolean);
+  root.replaceChildren(
+    pager(total),
+    ...(cards.length ? cards : [el("p", { class: "empty" }, "No endpoints match your filters.")]),
+    pager(total),
+  );
   renderStats();
 }
 
 function renderStats() {
-  let total = 0, up = 0, checking = 0;
-  for (const c of state.chains) for (const ep of c.endpoints) {
-    total++;
-    const s = effective(c, ep).status;
-    if (s === "checking") checking++;
-    else if (["ok", "slow", "behind", "server"].includes(s)) up++;
-  }
-  const s = $("#stats");
-  s.replaceChildren(
-    el("b", {}, String(state.chains.length)), " chains · ",
-    el("b", {}, String(total)), " endpoints · ",
-    el("b", {}, String(up)), " responding",
-    checking ? ` · ${checking} checking…` : "",
+  const tally = (chains) => {
+    let eps = 0, up = 0, checking = 0;
+    for (const c of chains) for (const ep of c.endpoints) {
+      eps++;
+      const st = state.results.get(ep.url)?.status;
+      if (st === "ok" || st === "server") up++;
+      else if (state.busy.has(ep.url) || st === "checking") checking++;
+    }
+    return { chains: chains.length, eps, up, checking };
+  };
+  const fmt = (n) => n.toLocaleString("en-US");
+  const all = tally(state.chains);
+  const page = tally(pageChains());
+  $("#stats").replaceChildren(
+    el("span", { class: "stat-group" }, el("span", { class: "stat-label" }, "Total"),
+      el("b", {}, fmt(all.chains)), " chains · ", el("b", {}, fmt(all.eps)), " endpoints · ",
+      el("b", {}, fmt(all.up)), " responding"),
+    el("span", { class: "stat-group" }, el("span", { class: "stat-label" }, `Page ${state.page}`),
+      el("b", {}, fmt(page.chains)), " chains · ", el("b", {}, fmt(page.eps)), " endpoints · ",
+      el("b", {}, fmt(page.up)), " responding",
+      page.checking ? ` · ${fmt(page.checking)} checking…` : ""),
   );
 }
 
@@ -253,7 +330,7 @@ async function addToWallet(chain, ep) {
       params: [{
         chainId: "0x" + chain.chainId.toString(16),
         chainName: chain.name,
-        nativeCurrency: { name: chain.symbol, symbol: chain.symbol, decimals: 18 },
+        nativeCurrency: { name: chain.symbol, symbol: chain.symbol, decimals: chain.decimals ?? 18 },
         rpcUrls: [ep.url],
         blockExplorerUrls: chain.explorer ? [chain.explorer] : undefined,
       }],
@@ -270,10 +347,11 @@ async function init() {
   state.chains = data.chains;
   const types = [...new Set(state.chains.map((c) => c.type))];
   for (const t of types) $("#type").append(el("option", { value: t }, TYPE_LABELS[t] || t));
-  for (const id of ["#search", "#type", "#onlyUp"]) $(id).addEventListener("input", render);
-  $("#recheck").addEventListener("click", checkAll);
+  for (const id of ["#search", "#type"]) $(id).addEventListener("input", () => goTo(1));
+  $("#onlyUp").addEventListener("input", () => { render(); checkPage(); });
+  $("#recheck").addEventListener("click", () => checkPage({ force: true }));
   render();
-  checkAll();
+  checkPage();
 }
 
 init().catch((e) => {

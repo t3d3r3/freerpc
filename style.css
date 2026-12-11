@@ -34,6 +34,8 @@ button {
 button:hover { border-color: var(--accent); }
 .stats { margin-top: 12px; color: var(--muted); font-size: 13px; }
 .stats b { color: var(--text); }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.stat-label { text-transform: uppercase; letter-spacing: .5px; font-size: 11px; margin-right: 8px; color: var(--accent); }
 
 .chain { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 18px 0; overflow: hidden; }
 .chain-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -64,6 +66,11 @@ td.actions button { padding: 4px 9px; font-size: 13px; }
 .lat-fast { color: var(--ok); }
 .lat-mid { color: var(--warn); }
 .lat-slow { color: var(--bad); }
+
+.pager { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 18px 0; }
+.pager select { background: var(--panel); border: 1px solid var(--line); color: var(--text); padding: 7px 10px; border-radius: 8px; font: inherit; }
+.pager .of { color: var(--muted); font-size: 14px; }
+button[disabled] { opacity: .4; cursor: default; border-color: var(--line); }
 
 .foot { color: var(--muted); font-size: 13px; padding: 20px 20px 50px; }
 .empty { color: var(--muted); text-align: center; padding: 60px 0; }

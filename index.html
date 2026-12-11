@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FreeRPC — Free public crypto RPC endpoints, live-checked</title>
-  <meta name="description" content="A list of free public RPC endpoints for Ethereum, Base, Arbitrum, Solana, TON, Bitcoin, Cosmos and more, with live latency and block-height checks.">
+  <meta name="description" content="Free public RPC endpoints for 1,900+ chains: Ethereum, Base, Arbitrum, Solana, TON, Bitcoin, Cosmos and more, with live latency and block-height checks.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
           <option value="">All chain types</option>
         </select>
         <label class="toggle"><input id="onlyUp" type="checkbox"> Working only</label>
-        <button id="recheck" type="button">Re-check all</button>
+        <button id="recheck" type="button">Re-check page</button>
       </div>
       <div class="stats" id="stats"></div>
     </div>
@@ -30,7 +30,7 @@
 
   <footer class="wrap foot">
     <p>Checks run from your browser, so latency is measured from where you are. An endpoint that's online but doesn't allow browser requests (no CORS) shows as <em>CORS blocked</em>. It may still work from a server or wallet.</p>
-    <p>Raw list: <a href="rpcs.json">rpcs.json</a>. Missing an endpoint? Open a pull request.</p>
+    <p>Raw list: <a href="rpcs.json">rpcs.json</a>. EVM chains come from <a href="https://chainlist.org" target="_blank" rel="noopener">chainlist.org</a>, Cosmos chains from the <a href="https://github.com/CosmosLabsKR/chainlist" target="_blank" rel="noopener">Mintscan registry</a>. Only the page you're viewing is checked. Missing an endpoint? Open a pull request.</p>
   </footer>
 
   <div id="toast" class="toast" hidden></div>
