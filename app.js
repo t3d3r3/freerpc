@@ -268,11 +268,11 @@ function chainCard(chain) {
     ));
   }
   return el("section", { class: "chain", id: `chain-${chain.id}` }, head,
-    el("table", {},
+    el("div", { class: "table-wrap" }, el("table", {},
       el("thead", {}, el("tr", {},
         el("th", {}, "Status"), el("th", {}, "Endpoint"), el("th", { class: "hide-sm" }, "Provider"),
         el("th", {}, "Latency"), el("th", { class: "hide-sm" }, "Height"), el("th", {}, ""))),
-      tbody));
+      tbody)));
 }
 
 function renderChain(chain) {

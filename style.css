@@ -44,7 +44,8 @@ button:hover { border-color: var(--accent); }
 .chain-head .spacer { flex: 1; }
 .chain-head a { font-size: 13px; }
 
-table { width: 100%; border-collapse: collapse; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; min-width: 600px; border-collapse: collapse; }
 th, td { text-align: left; padding: 9px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
 tr:last-child td { border-bottom: 0; }
 th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
