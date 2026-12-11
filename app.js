@@ -294,8 +294,7 @@ function renderStats() {
   const page = tally(pageChains());
   $("#stats").replaceChildren(
     el("span", { class: "stat-group" }, el("span", { class: "stat-label" }, "Total"),
-      el("b", {}, fmt(all.chains)), " chains · ", el("b", {}, fmt(all.eps)), " endpoints · ",
-      el("b", {}, fmt(all.up)), " responding"),
+      el("b", {}, fmt(all.chains)), " chains · ", el("b", {}, fmt(all.eps)), " endpoints"),
     el("span", { class: "stat-group" }, el("span", { class: "stat-label" }, `Page ${state.page}`),
       el("b", {}, fmt(page.chains)), " chains · ", el("b", {}, fmt(page.eps)), " endpoints · ",
       el("b", {}, fmt(page.up)), " responding",
